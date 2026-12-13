@@ -1,3 +1,5 @@
+# CPU still-test example scene (Blender 3.4.1 measured 53-64s/frame, grainy — see GPU_SETUP.md).
+# For photoreal GPU renders, apply scripts/blender_gpu_preset.py and follow GPU_SETUP.md; do not treat this script's CPU settings as final.
 import bpy, math, time, mathutils
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.object.select_all(action='SELECT')

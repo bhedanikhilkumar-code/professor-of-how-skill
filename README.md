@@ -11,6 +11,8 @@ This is an original toolkit, not a copy of Professor Of How or any channel. It b
 - `scripts/render_3d.py` — CPU renderer (Pillow only) that draws true per-frame 3D motion and pipes frames to H.264. Ken Burns on stills banned for mechanism beats.
 - `scripts/tts.py` — narration (edge-tts incl. Hindi/Hinglish, piper fallback, -16 LUFS loudnorm).
 - `scripts/qa_video.py` — motion + quality QA gate (frame-difference, black frames, loudness). Slideshows fail.
+- `GPU_SETUP.md` — final v1.5.0 Blender GPU photoreal setup: hardware (RTX 3060 12GB min), driver/OptiX steps, Cycles preset, chunked headless renders, 3-still pre-render gate, troubleshooting, cloud-GPU note. Photoreal match stays **pending GPU verification** — this setup alone does not claim it.
+- `scripts/blender_gpu_preset.py` + `scripts/render_blender_chunks.py` — v1.5.0 GPU preset applier and chunked/resumable headless renderer (with `--dry-run`).
 - `research/creator-patterns.md` — a dated, qualified repeated-viewing audit of ten high-view Professor Of How Shorts plus an external explainer reference.
 - `examples/` — sample inputs and outputs.
 - `scripts/install_skill.py` — installer for Claude Code and Google Antigravity.
@@ -20,7 +22,7 @@ The MCP server does not fetch sources, fact-check claims, or call an image-gener
 
 ## Install the skill
 
-Download `professor-of-how-skill-v1.4.0.zip` from [GitHub Releases](https://github.com/bhedanikhilkumar-code/professor-of-how-skill/releases/latest). Unzip it and place the `professor-of-how-skill` folder in your agent’s skill directory, or attach `SKILL.md` as project instructions.
+Download `professor-of-how-skill-v1.5.0.zip` from [GitHub Releases](https://github.com/bhedanikhilkumar-code/professor-of-how-skill/releases/latest). Unzip it and place the `professor-of-how-skill` folder in your agent’s skill directory, or attach `SKILL.md` as project instructions.
 
 For a local clone:
 
@@ -88,7 +90,7 @@ Tools:
 
 See [`examples/`](examples/). The server uses local stdio, opens no network port, and needs no API key.
 
-## Render a video (v1.4.0 production pipeline)
+## Render a video (v1.5.0 production pipeline)
 
 ```bash
 python3 scripts/render_3d.py examples/microwave-scene.json video-only.mp4
@@ -104,6 +106,10 @@ Do not use ffmpeg `zoompan`/Ken Burns for mechanism scenes — QA mean frame-dif
 ## A good first prompt
 
 > Make a 30-second portrait explainer answering “How does a fish extract oxygen from water?” First check reliable biology sources. Give me the claim ledger, then a five-beat storyboard with narration, labels, camera/action notes, and sources per factual beat. Keep the gill mechanism accurate, identify simplifications, and do not imitate a specific creator.
+
+## v1.5.0 GPU setup finalised — photoreal still pending (read first)
+
+v1.5.0 finalises the GPU path end-to-end (see [`GPU_SETUP.md`](GPU_SETUP.md)): minimum RTX 3060 12GB / 32GB RAM, Blender 4.2 LTS+, OptiX enable steps, 1080x1920 Cycles preset (128–256 samples + OpenImageDenoise), chunked resumable renders via `scripts/render_blender_chunks.py`, and a mandatory 3-still check (hook / mechanism / payoff scored on the 7 parameters) before any full render. This was finalised without a GPU, so **no sem-to-sem/photoreal result is claimed** — the match only counts after a GPU render passes that check frame-by-frame and you confirm it. CPU output remains a glossy illustration (see below).
 
 ## v1.4.0 Blender honest limit (read first)
 
