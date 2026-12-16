@@ -11,8 +11,10 @@ This is an original toolkit, not a copy of Professor Of How or any channel. It b
 - `scripts/render_3d.py` — CPU renderer (Pillow only) that draws true per-frame 3D motion and pipes frames to H.264. Ken Burns on stills banned for mechanism beats.
 - `scripts/tts.py` — narration (edge-tts incl. Hindi/Hinglish, piper fallback, -16 LUFS loudnorm).
 - `scripts/qa_video.py` — motion + quality QA gate (frame-difference, black frames, loudness). Slideshows fail.
-- `GPU_SETUP.md` — final v1.5.0 Blender GPU photoreal setup: hardware (RTX 3060 12GB min), driver/OptiX steps, Cycles preset, chunked headless renders, 3-still pre-render gate, troubleshooting, cloud-GPU note. Photoreal match stays **pending GPU verification** — this setup alone does not claim it.
-- `scripts/blender_gpu_preset.py` + `scripts/render_blender_chunks.py` — v1.5.0 GPU preset applier and chunked/resumable headless renderer (with `--dry-run`).
+- `GPU_SETUP.md` — Blender GPU photoreal setup (v1.5.0, updated v1.6.0): hardware (RTX 3060 12GB min), driver/OptiX steps, Cycles preset, chunked headless renders, ready-to-run scene builder + 3-still runner + 7-parameter scoring gate, honest CPU-proof status, troubleshooting, cloud-GPU note. Photoreal match stays **pending GPU verification** — this setup alone does not claim it.
+- `scripts/blender_gpu_preset.py` + `scripts/render_blender_chunks.py` — GPU preset applier and chunked/resumable headless renderer (with `--dry-run`).
+- `scripts/blender_microwave_scene.py` — ready-to-run microwave 2.45 GHz scene builder (v1.6.0): hook/mechanism/payoff beats, dark cyclorama, 3-point rig, cutaway, magnetron/waveguide, H2O dipoles, leader-line labels, yellow-highlight captions; Eevee + Cycles/GPU modes, `--hide-text` for post captions, `--animate` for real per-frame motion.
+- `scripts/render_blender_stills.py` + `scripts/score_poh_stills.py` — resumable 3-still gate runner and 7-parameter scoring CLI (materials/light < 7 → GATE FAIL, exit 2).
 - `research/creator-patterns.md` — a dated, qualified repeated-viewing audit of ten high-view Professor Of How Shorts plus an external explainer reference.
 - `examples/` — sample inputs and outputs.
 - `scripts/install_skill.py` — installer for Claude Code and Google Antigravity.
@@ -22,7 +24,7 @@ The MCP server does not fetch sources, fact-check claims, or call an image-gener
 
 ## Install the skill
 
-Download `professor-of-how-skill-v1.5.0.zip` from [GitHub Releases](https://github.com/bhedanikhilkumar-code/professor-of-how-skill/releases/latest). Unzip it and place the `professor-of-how-skill` folder in your agent’s skill directory, or attach `SKILL.md` as project instructions.
+Download `professor-of-how-skill-v1.6.0.zip` from [GitHub Releases](https://github.com/bhedanikhilkumar-code/professor-of-how-skill/releases/latest). Unzip it and place the `professor-of-how-skill` folder in your agent’s skill directory, or attach `SKILL.md` as project instructions.
 
 For a local clone:
 
@@ -90,7 +92,7 @@ Tools:
 
 See [`examples/`](examples/). The server uses local stdio, opens no network port, and needs no API key.
 
-## Render a video (v1.5.0 production pipeline)
+## Render a video (v1.6.0 production pipeline)
 
 ```bash
 python3 scripts/render_3d.py examples/microwave-scene.json video-only.mp4
@@ -106,6 +108,10 @@ Do not use ffmpeg `zoompan`/Ken Burns for mechanism scenes — QA mean frame-dif
 ## A good first prompt
 
 > Make a 30-second portrait explainer answering “How does a fish extract oxygen from water?” First check reliable biology sources. Give me the claim ledger, then a five-beat storyboard with narration, labels, camera/action notes, and sources per factual beat. Keep the gill mechanism accurate, identify simplifications, and do not imitate a specific creator.
+
+## v1.6.0 scene builder proved on CPU — GPU photoreal still pending (read first)
+
+v1.6.0 adds the ready-to-run Blender scene builder `scripts/blender_microwave_scene.py` (microwave 2.45 GHz topic, 3 beats hook/mechanism/payoff, dark cyclorama `#0a0a0f`, 3-point area-light rig, Principled materials, Boolean cutaway cavity, magnetron+waveguide+wave tubes, H2O molecules with dipole arrows, leader-line labels, yellow-highlight captions), the resumable 3-still runner `scripts/render_blender_stills.py`, and the 7-parameter scoring CLI `scripts/score_poh_stills.py` (gate: materials/light < 7 → no full render). On a CPU-only box the builder was executed headless in Eevee at 360x640 as a script-execution proof and scored honestly against Professor Of How's Bulletproof Jacket Short: hook 5, materials/light 3, camera 4, labels 6, captions 5, pacing 3, colour 5 — **average 4.4/10, GATE FAIL**. That proof is **not photoreal and not sem-to-sem**. The pending step is unchanged: render the 3 stills with the Cycles GPU preset on an RTX 3060 12GB+ machine, score them, and only proceed if materials/light ≥ 7. See [`GPU_SETUP.md`](GPU_SETUP.md) §6–§7 and §10.
 
 ## v1.5.0 GPU setup finalised — photoreal still pending (read first)
 

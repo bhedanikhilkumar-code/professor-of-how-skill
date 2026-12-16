@@ -1,4 +1,4 @@
-# GPU photoreal setup — Professor Of How Skill (v1.5.0)
+# GPU photoreal setup — Professor Of How Skill (v1.6.0)
 
 Complete, ready-to-run Blender GPU setup for renders that can approach a
 Professor Of How-style photoreal Short. This setup was finalised on a CPU-only
@@ -164,6 +164,26 @@ blender -b scene.blend -o still_test_ -F PNG -f 1
 python scripts\render_blender_chunks.py --blend scene.blend --start 1 --end 780 --chunk 100 --samples 256
 ```
 
+Ready-to-run microwave scene builder (v1.6.0) — builds the scene and renders one beat (hook/mechanism/payoff) per run; `--hide-text` skips the 3D text objects so captions/labels are typeset crisply in post (§5), and `--animate` keyframes real per-frame motion (turntable/mug rotation, molecule oscillation, wave pulse, heat growth, camera dolly):
+
+```bash
+# GPU machine — real photoreal gate stills (Cycles + preset):
+blender -b --factory-startup --python scripts/blender_microwave_scene.py -- \
+  --beat mechanism --engine cycles --samples 128 --width 1080 --height 1920 \
+  --device optix --preset --hide-text --out stills/mechanism.png
+
+# CPU box — script-execution proof only (Eevee, low res; NOT photoreal):
+blender -b --factory-startup --python scripts/blender_microwave_scene.py -- \
+  --beat hook --engine eevee --width 360 --height 640 --out /dev/shm/poh-proof/hook.png
+```
+
+All 3 gate stills in one resumable pass (existing PNGs are skipped; `--force` re-renders), then score them with the 7-parameter CLI (materials/light < 7 → GATE FAIL, exit 2 — do not start a full render):
+
+```bash
+python3 scripts/render_blender_stills.py --engine cycles --samples 128 --width 1080 --height 1920 --out-dir stills
+python3 scripts/score_poh_stills.py --label "GPU stills" --hook 0 --materials-light 0 --camera 0 --labels 0 --captions 0 --pacing 0 --colour 0  # replace with your honest 0-10 scores
+```
+
 Apply the §4 preset inside the same headless run:
 
 ```bash
@@ -210,7 +230,7 @@ Before any full render, render exactly three stills with the final preset:
 3. **Payoff** (final beat)
 
 Compare each frame-by-frame to the POH reference Short on the 7 parameters
-already in `SKILL.md` §6: (a) hook/first frame, (b) materials/light,
+already in `SKILL.md` §6 (record them with `scripts/score_poh_stills.py` or `examples/poh-match-score-sheet.md`): (a) hook/first frame, (b) materials/light,
 (c) camera, (d) labels/callouts, (e) captions/typography, (f) pacing,
 (g) colour/background. Score 0–10 honestly.
 
@@ -244,6 +264,8 @@ account and balance on the provider yourself.
 ## 10. Honest status
 
 - Finalised in v1.5.0 (14 Dec 2026) as setup + scripts + checklist.
+- v1.6.0 (16 Dec 2026) adds the ready-to-run scene builder `scripts/blender_microwave_scene.py`, the 3-still runner `scripts/render_blender_stills.py` and the scoring CLI `scripts/score_poh_stills.py`. The builder was executed headless on the CPU-only finalising box in Eevee at 360x640 (16 samples) as a script-execution proof only — all 3 stills rendered and inspected, plus a 30-frame animate smoke test with whole-frame difference (real per-frame motion). Honest scores vs the Professor Of How Bulletproof Jacket Short: hook 5, materials/light 3, camera 4, labels 6, captions 5, pacing 3, colour 5 — **average 4.4/10, GATE FAIL** (materials/light < 7). Known defects: glass turntable near-black in Eevee; mechanism molecule cropped at the right edge, DIPOLE label partly covered; payoff steam looks like a grey X; a 3D caption keyword defect was fixed in the final proof round.
+- Photoreal/sem-to-sem status is unchanged: **pending** the GPU 3-still render (§7) with the Cycles preset on an RTX 3060 12GB+ machine, scored frame-by-frame, with user confirmation. The CPU Eevee proof must never be described as photoreal.
 - The machine that finalised this (2 CPU, 3.8GB RAM, no GPU) cannot validate
   photoreal output: its Blender stills were grainy and slow (53–64 s/frame).
 - Photoreal/sem-to-sem POH match: **pending** a GPU render + the §7 3-still
