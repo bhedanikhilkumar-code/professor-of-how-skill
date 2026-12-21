@@ -85,9 +85,19 @@ def material(name, hex_color, metallic=0.0, roughness=0.5, transmission=0.0,
     if emission_hex:
         set_in("Emission", (*srgb(emission_hex), 1.0))
         set_in("Emission Strength", emission_strength)
+    if "BrushedSteel" in name:
+        nodes=mat.node_tree.nodes; links=mat.node_tree.links
+        tex=nodes.new("ShaderNodeTexNoise"); tex.inputs["Scale"].default_value=95; tex.inputs["Detail"].default_value=2
+        ramp=nodes.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].position=0.22; ramp.color_ramp.elements[0].color=(0.24,0.24,0.24,1)
+        ramp.color_ramp.elements[1].position=0.78; ramp.color_ramp.elements[1].color=(0.43,0.43,0.43,1)
+        bump=nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=0.10; bump.inputs["Distance"].default_value=0.018
+        links.new(tex.outputs["Fac"],ramp.inputs["Fac"]); links.new(ramp.outputs["Color"],bsdf.inputs["Roughness"])
+        links.new(tex.outputs["Fac"],bump.inputs["Height"]); links.new(bump.outputs["Normal"],bsdf.inputs["Normal"])
     if alpha < 1.0:
         try:
             mat.blend_method = 'BLEND'
+            mat.shadow_method = 'HASHED'
+            mat.use_nodes=True
         except Exception:
             pass
         try:
@@ -112,7 +122,18 @@ def box(name, loc, dims, mat):
     obj.name = name
     obj.dimensions = dims
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    return assign(obj, mat)
+    assign(obj, mat)
+    if mat is not None:
+        bevel = obj.modifiers.new("Soft product edges", 'BEVEL')
+        bevel.width = min(0.035, min(dims) * 0.10)
+        bevel.segments = 3
+        if hasattr(obj.data, "use_auto_smooth"):
+            obj.data.use_auto_smooth = True
+        try:
+            obj.modifiers.new("Weighted corner normals", 'WEIGHTED_NORMAL')
+        except Exception:
+            pass
+    return obj
 
 
 def cylinder(name, loc, radius, depth, mat, vertices=48):
@@ -236,12 +257,20 @@ def backing_panel(name, center, cam_pos, width, height, mat):
 
 
 def make_label(text, anchor, label_pos, cam_pos, mats, size=0.13):
-    width = len(text) * size * 0.80 + 0.3
-    backing_panel("LabelBG_" + text[:12], label_pos, cam_pos,
-                  width, size * 1.8, mats['label_bg'])
+    width = len(text) * size * 0.72 + 0.28
+    height = size * 1.75
+    right, up, forward = face_basis(label_pos, cam_pos)
+    delta = Vector(anchor) - Vector(label_pos)
+    dx, dy = delta.dot(right), delta.dot(up)
+    # Terminate the leader at the nearest edge of the card, never through its text.
+    sx = (width * 0.5) / max(abs(dx), 1e-5)
+    sy = (height * 0.5) / max(abs(dy), 1e-5)
+    edge_t = min(sx, sy)
+    edge = Vector(label_pos) + right * dx * edge_t + up * dy * edge_t
+    backing_panel("LabelBG_" + text[:12], label_pos, cam_pos, width, height, mats['label_bg'])
     text_object("Label_" + text[:12], text, label_pos, cam_pos, size, mats['white'])
-    sphere("Anchor_" + text[:12], anchor, size * 0.22, mats['yellow'])
-    tube_between("Leader_" + text[:12], anchor, label_pos, 0.012, mats['leader'])
+    sphere("Anchor_" + text[:12], anchor, size * 0.17, mats['yellow'])
+    tube_between("Leader_" + text[:12], anchor, edge, 0.007, mats['leader'])
 
 
 def make_caption(segments, center, cam_pos, mats, size=0.3):
@@ -351,13 +380,19 @@ def boolean_cut(obj, cutter, name):
 
 def cabinet(mats):
     shell = box("CavityShell", (0, 0, 1.15), (3.4, 2.4, 2.3), mats['steel'])
+    early_bevel=shell.modifiers.get("Soft product edges")
+    if early_bevel: shell.modifiers.remove(early_bevel)
     hollow = box("CutterHollow", (0, -0.35, 1.2), (3.0, 2.6, 1.9), None)
     boolean_cut(shell, hollow, "HollowOut")
     slice_cut = box("CutterSlice", (1.5, -0.9, 2.0), (1.2, 1.4, 1.2), None)
     boolean_cut(shell, slice_cut, "CutawaySlice")
     bev = shell.modifiers.new("EdgeSoft", 'BEVEL')
-    bev.width = 0.02
-    bev.segments = 2
+    bev.width = 0.045
+    bev.segments = 4
+    try:
+        shell.modifiers.new("Weighted normals", 'WEIGHTED_NORMAL')
+    except Exception:
+        pass
     # glossy plastic front frame around the opening (front face y = -1.2)
     box("FrameTop", (0, -1.22, 2.18), (3.44, 0.1, 0.24), mats['plastic_dark'])
     box("FrameBottom", (0, -1.22, 0.12), (3.44, 0.1, 0.24), mats['plastic_dark'])
@@ -367,15 +402,37 @@ def cabinet(mats):
 
 
 def turntable_and_mug(mats):
-    cylinder("TurntableBase", (-0.25, -0.15, 0.30), 0.30, 0.10, mats['plastic_dark'])
-    cylinder("GlassTurntable", (-0.25, -0.15, 0.39), 0.95, 0.07, mats['glass'])
-    mug_x, mug_y, mug_bottom = -0.25, -0.15, 0.43
-    cylinder("Mug", (mug_x, mug_y, mug_bottom + 0.39), 0.36, 0.78, mats['mug'])
-    torus("MugRim", (mug_x, mug_y, mug_bottom + 0.78), 0.36, 0.035, mats['mug'])
-    cylinder("WaterTop", (mug_x, mug_y, mug_bottom + 0.70), 0.31, 0.04, mats['water'])
-    torus("MugHandle", (mug_x + 0.44, mug_y, mug_bottom + 0.42), 0.20, 0.045,
+    cx, cy = -0.25, -0.15
+    cylinder("TurntableBase", (cx, cy, 0.30), 0.30, 0.10, mats['plastic_dark'])
+    # Eevee 3.4 does not reproduce transmission reliably in headless mode. Use
+    # a tinted, reflective glass-like disc and a clean rim highlight instead.
+    cylinder("GlassTurntable", (cx, cy, 0.39), 0.95, 0.055, mats['glass'])
+    torus("TurntableRim", (cx, cy, 0.42), 0.925, 0.018, mats['glass_rim'])
+    mug_bottom = 0.43
+    # Open, tapered ceramic vessel with inner wall and a visible water surface.
+    profile = [(0.31,0.00),(0.34,0.05),(0.37,0.66),(0.37,0.72),
+               (0.315,0.72),(0.305,0.66),(0.275,0.16),(0.00,0.14)]
+    verts, faces = [], []
+    n = 48
+    for radius,z in profile:
+        for j in range(n):
+            a=2*math.pi*j/n
+            verts.append((cx+radius*math.cos(a),cy+radius*math.sin(a),mug_bottom+z))
+    for r in range(len(profile)-1):
+        for j in range(n):
+            a=r*n+j; b=r*n+(j+1)%n
+            c=(r+1)*n+(j+1)%n; d=(r+1)*n+j
+            faces.append((a,b,c,d))
+    mesh=bpy.data.meshes.new("Mug vessel crafted shell")
+    mesh.from_pydata(verts,[],faces); mesh.update()
+    mug=bpy.data.objects.new("Mug",mesh); bpy.context.collection.objects.link(mug)
+    assign(mug,mats['mug'],smooth=True)
+    sub=mug.modifiers.new("Ceramic edge refinement",'SUBSURF'); sub.levels=1
+    torus("MugRim", (cx,cy,mug_bottom+0.70), 0.345, 0.028, mats['mug'])
+    cylinder("WaterTop", (cx,cy,mug_bottom+0.60), 0.292, 0.018, mats['water'])
+    torus("MugHandle", (cx+0.43,cy,mug_bottom+0.39), 0.19, 0.052,
           mats['mug'], rotation=(0, math.radians(90), 0))
-    return Vector((mug_x, mug_y, mug_bottom + 0.78))
+    return Vector((cx,cy,mug_bottom+0.72))
 
 
 def magnetron_and_waveguide(mats):
@@ -395,11 +452,13 @@ def wave_material(strength):
 
 
 def add_waves(origin, mats, strength, thick=0.016):
-    mat = wave_material(strength)
-    ends = [(-0.25, -0.15, 1.35), (0.95, -0.85, 0.95), (-1.15, 0.65, 1.05),
-            (0.25, 0.85, 1.75)]
-    for i, end in enumerate(ends):
-        wave_tube("Wave%d" % i, origin, end, 0.18, 5, thick, mat, phase=i * 1.3)
+    mat = wave_material(min(strength, 1.6))
+    # Clean paired field lines from the waveguide to the water; thin and restrained.
+    ends = [(-0.15,-1.38,1.28),(-0.42,-1.42,1.15)]
+    for i,end in enumerate(ends):
+        wave_tube("WaveField%d" % i, origin, end, 0.075, 2.6, 0.009, mat, phase=i*0.8)
+    # Subtle concentric pulse around the mug, not a zigzag laid across it.
+    torus("WavePulse", (-0.25,-0.15,1.02), 0.46, 0.009, mat)
     return mat
 
 
@@ -409,17 +468,23 @@ def add_heat_particles(center, count, mats):
         loc = (center.x + rng.uniform(-0.75, 0.75),
                center.y + rng.uniform(-0.75, 0.75),
                center.z - 0.55 + rng.uniform(0, 1.5))
-        sphere("Heat%d" % i, loc, rng.uniform(0.02, 0.05), mats['heat'])
+        particle = sphere("Heat%d" % i, loc, rng.uniform(0.02, 0.05), mats['heat'])
+        particle.visible_shadow = False
 
 
 def add_steam(mug_top, mats):
-    for i, dx in enumerate((-0.16, 0.0, 0.16)):
-        pts = []
-        for k in range(7):
-            t = k / 6
-            pts.append((mug_top.x + dx + 0.12 * math.sin(t * 5 + i),
-                        mug_top.y, mug_top.z + 0.08 + t * 0.95))
-        curve_tube("Steam%d" % i, pts, 0.032, mats['steam'])
+    # Soft overlapping translucent puffs read as rising vapour, not crossed ribbons.
+    for i in range(7):
+        z=0.10+i*0.16
+        x=0.07*math.sin(i*1.1)
+        puff=sphere("SteamPuff%d" % i,
+                    (mug_top.x+x,mug_top.y-0.02,mug_top.z+z),
+                    0.075+(i%3)*0.018,mats['steam'])
+        puff.scale=(0.7,0.7,0.85)
+        puff["steam_index"]=i
+        puff.visible_shadow = False
+        puff_mat=mats['steam'].copy(); puff_mat.name="SteamPuffMaterial%d"%i
+        puff.data.materials.clear(); puff.data.materials.append(puff_mat)
 
 
 def add_area_light(name, loc, target, energy, size, hex_color):
@@ -431,6 +496,12 @@ def add_area_light(name, loc, target, energy, size, hex_color):
     bpy.context.collection.objects.link(obj)
     obj.location = loc
     look_at(obj, target)
+    return obj
+
+
+def add_point_light(name, loc, energy, color, radius=0.55):
+    data=bpy.data.lights.new(name,'POINT'); data.energy=energy; data.color=srgb(color); data.shadow_soft_size=radius
+    obj=bpy.data.objects.new(name,data); bpy.context.collection.objects.link(obj); obj.location=loc
     return obj
 
 
@@ -520,34 +591,33 @@ def set_render_settings(args):
 
 BEATS = {
     "hook": {
-        "cam": (4.1, -7.3, 3.1), "target": (0.1, 0.0, 1.15),
+        "cam": (2.8, -10.2, 4.2), "target": (0.0, -0.05, 1.25),
         "wave_strength": 2.0, "wave_thick": 0.024, "heat": 0, "steam": False,
-        "molecules": [((-0.55, -2.0, 0.8), 0.62, (20, 0, 30)),
-                      ((0.5, -2.05, 1.05), 0.55, (-15, 20, 0))],
-        "labels": [("MAGNETRON", (2.15, 0.1, 1.9), (1.95, -1.5, 3.05)),
-                   ("2.45 GHz", (0.8, -0.3, 1.7), (-0.1, -1.6, 2.8)),
-                   ("WATER MUG", (-0.25, -0.4, 1.0), (-0.32, -1.6, 2.05))],
+        "molecules": [((-0.35, -1.5, 0.92), 0.42, (20, 0, 30)),
+                      ((0.35, -1.55, 1.10), 0.38, (-15, 20, 0))],
+        "labels": [("MAGNETRON", (2.15, 0.1, 1.9), (0.75, -1.5, 2.55)),
+                   ("2.45 GHz", (0.8, -0.3, 1.7), (-0.55, -1.6, 2.48)),
+                   ("WATER MUG", (-0.25, -0.4, 1.0), (-0.35, -1.6, 0.55))],
         "caption": [("Bina aag ", False), ("garam", True)],
         "caption_size": 0.16,
     },
     "mechanism": {
-        "cam": (3.0, -5.4, 2.7), "target": (0.3, -0.3, 1.1),
+        "cam": (2.2, -9.4, 3.9), "target": (-0.05, -0.35, 1.25),
         "wave_strength": 3.5, "wave_thick": 0.026, "heat": 10, "steam": False,
-        "molecules": [((1.9, -2.3, 1.5), 1.45, (35, 0, 40)),
-                      ((2.3, -2.4, 0.7), 0.95, (-20, 30, 10))],
-        "labels": [("MAGNETRON", (2.15, 0.1, 1.9), (1.25, -1.35, 2.75)),
-                   ("H2O MOLECULE", (1.9, -2.3, 1.5), (0.55, -1.7, 2.35)),
-                   ("DIPOLE ARROW", (2.35, -2.35, 1.05), (1.55, -1.7, 1.0))],
+        "molecules": [((0.15, -1.28, 1.38), 0.70, (20, 0, 30)),
+                      ((-0.28, -1.48, 0.82), 0.48, (-15, 20, 0))],
+        "labels": [("WAVEGUIDE", (1.48, 0.25, 1.92), (-0.10, -1.62, 2.48)),
+                   ("H2O DIPOLE", (0.18, -1.28, 1.40), (1.12, -1.55, 0.68))],
         "caption": [("Waves ", False), ("ghumati", True)],
         "caption_size": 0.13,
     },
     "payoff": {
-        "cam": (3.8, -6.6, 3.0), "target": (0.0, 0.0, 1.15),
+        "cam": (2.8, -10.0, 4.2), "target": (0.0, -0.05, 1.25),
         "wave_strength": 4.5, "wave_thick": 0.03, "heat": 30, "steam": True,
-        "molecules": [((1.75, -2.2, 1.45), 1.2, (70, 25, 80)),
-                       ((2.6, -2.6, 0.8), 0.95, (15, -35, 120))],
-        "labels": [("MOLECULES ROTATE", (1.75, -2.2, 1.45), (0.15, -1.7, 2.75)),
-                   ("ROTATION = HEAT", (2.6, -2.6, 0.8), (1.05, -1.9, 0.95))],
+        "molecules": [((0.15, -1.26, 1.35), 0.66, (70, 25, 80)),
+                       ((-0.30, -1.48, 0.82), 0.44, (15, -35, 120))],
+        "labels": [("MOLECULES ROTATE", (0.15, -1.26, 1.35), (-0.10, -1.7, 2.48)),
+                   ("MOTION MAKES HEAT", (-0.30, -1.48, 0.82), (1.05, -1.8, 0.65))],
         "caption": [("Ghoomna hi ", False), ("HEAT", True)],
         "caption_size": 0.14,
     },
@@ -560,8 +630,9 @@ def build_materials():
         'steel': material("BrushedSteel", "#B8BDC4", metallic=0.9, roughness=0.38),
         'steel_dark': material("DarkSteel", "#5A6068", metallic=0.9, roughness=0.45),
         'plastic_dark': material("GlossPlasticDark", "#17181C", roughness=0.28, clearcoat=0.4),
-        'glass': material("TurntableGlass", "#C8D6DA", roughness=0.08, transmission=0.9, alpha=0.85),
-        'mug': material("MugGloss", "#E8D9BE", roughness=0.24, clearcoat=0.5),
+        'glass': material("TurntableGlass", "#8FAEB5", metallic=0.28, roughness=0.16, clearcoat=0.75),
+        'glass_rim': material("TurntableRim", "#D2E1E4", metallic=0.55, roughness=0.12, emission_hex="#B9D4DC", emission_strength=0.12),
+        'mug': material("MugGloss", "#D8C5A6", roughness=0.20, clearcoat=0.85),
         'water': material("WaterTop", "#7FA8B8", roughness=0.15),
         'mica': material("MicaCover", "#CBB98F", roughness=0.7),
         'oxygen': material("OxygenRed", "#D63A2A", roughness=0.35, clearcoat=0.4),
@@ -573,8 +644,8 @@ def build_materials():
                            emission_hex="#FFD23F", emission_strength=0.25),
         'heat': material("HeatParticle", "#FF8A2A", roughness=0.5,
                          emission_hex="#FF6A00", emission_strength=3.0),
-        'steam': material("Steam", "#DDE6EA", roughness=0.9, alpha=0.55,
-                          emission_hex="#BFCED6", emission_strength=0.35),
+        'steam': material("Steam", "#DDE6EA", roughness=0.95, alpha=0.22,
+                          emission_hex="#DDE6EA", emission_strength=0.06),
         'white': material("TextWhite", "#FFFFFF", roughness=0.6),
         'dark_text': material("TextDark", "#0A0A10", roughness=0.6),
         'label_bg': material("LabelBox", "#0A0A10", roughness=0.55),
@@ -588,9 +659,15 @@ def build_scene(beat_name):
     # world
     scene = bpy.context.scene
     scene.world.use_nodes = True
-    bg = scene.world.node_tree.nodes["Background"]
-    bg.inputs[0].default_value = (*srgb("#0A0A0F"), 1.0)
-    bg.inputs[1].default_value = 0.4
+    nodes=scene.world.node_tree.nodes; links=scene.world.node_tree.links
+    bg=nodes.get("Background")
+    tex=nodes.new("ShaderNodeTexCoord"); sep=nodes.new("ShaderNodeSeparateXYZ")
+    ramp=nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position=-0.35; ramp.color_ramp.elements[0].color=(*srgb("#090A10"),1)
+    ramp.color_ramp.elements[1].position=0.72; ramp.color_ramp.elements[1].color=(*srgb("#20232D"),1)
+    mid=ramp.color_ramp.elements.new(0.08); mid.color=(*srgb("#1A1B25"),1)
+    links.new(tex.outputs["Normal"],sep.inputs["Vector"]); links.new(sep.outputs["Z"],ramp.inputs["Fac"])
+    links.new(ramp.outputs["Color"],bg.inputs["Color"]); bg.inputs[1].default_value=0.34
     cyclorama(mats['cyclo'])
     cabinet(mats)
     mug_top = turntable_and_mug(mats)
@@ -605,7 +682,9 @@ def build_scene(beat_name):
     # 3-point area-light rig + warm cavity practical
     add_area_light("KeyLight", (4.5, -5.5, 6.5), (0, 0, 1.0), 900, 5.0, "#FFE8D0")
     add_area_light("FillLight", (-5.5, -4.5, 3.0), (0, 0, 1.0), 420, 4.0, "#CFE0FF")
-    add_area_light("RimLight", (0.5, 5.5, 5.5), (0, 0, 1.2), 700, 4.0, "#FFFFFF")
+    add_area_light("RimLight", (0.5, 5.5, 5.5), (0, 0, 1.2), 950, 3.0, "#E6F2FF")
+    add_area_light("WarmStrip", (-3.2, -0.2, 4.5), (-0.2, 0, 1.2), 450, 2.0, "#FFB36B")
+    heat_light=add_point_light("CavityWarmth", (0.0,-0.75,1.5), 110 if cfg["heat"] else 35, "#FF8B32", 0.65)
     return cfg, mats, mug_top
 
 
@@ -662,13 +741,28 @@ def animate_scene(args, cfg, cam_obj):
             obj.keyframe_insert("scale", frame=1)
             obj.scale = (1.35, 1.35, 1.35)
             obj.keyframe_insert("scale", frame=total)
-    # slow camera dolly-in (~12%)
+    # Slow dolly (12%) + subtle lateral orbit; key the aim as well as position.
     target = Vector(cfg["target"])
     start_loc = Vector(cam_obj.location)
-    cam_obj.keyframe_insert("location", frame=1)
-    cam_obj.location = target + (start_loc - target) * 0.88 + Vector((0, 0, 0.18))
-    cam_obj.keyframe_insert("location", frame=total)
-    cam_obj.location = start_loc
+    cam_obj.keyframe_insert("location", frame=1); cam_obj.keyframe_insert("rotation_quaternion",frame=1)
+    cam_obj.location = target + (start_loc-target)*0.88 + Vector((-0.22,0,0.12))
+    look_at(cam_obj,target+Vector((0.08,0,0)))
+    cam_obj.keyframe_insert("location", frame=total); cam_obj.keyframe_insert("rotation_quaternion",frame=total)
+    cam_obj.location=start_loc; look_at(cam_obj,target)
+    # Vapour puffs rise, soften and fade independently across the shot.
+    for obj in bpy.data.objects:
+        if obj.name.startswith("SteamPuff"):
+            base=obj.location.copy(); idx=int(obj.get("steam_index",0)); mat=obj.data.materials[0]
+            obj.keyframe_insert("location",frame=1); obj.scale=(0.35,0.35,0.45); obj.keyframe_insert("scale",frame=1)
+            obj.location=base+Vector((0.06*math.sin(idx),0,0.52)); obj.keyframe_insert("location",frame=total)
+            obj.scale=(1.4,1.4,1.8); obj.keyframe_insert("scale",frame=total)
+            alpha=mat.node_tree.nodes["Principled BSDF"].inputs["Alpha"]
+            alpha.default_value=0.22; alpha.keyframe_insert("default_value",frame=1)
+            alpha.default_value=0.01; alpha.keyframe_insert("default_value",frame=total)
+    light=bpy.data.objects.get("CavityWarmth")
+    if light:
+        light.data.energy=55; light.data.keyframe_insert("energy",frame=1)
+        light.data.energy=210; light.data.keyframe_insert("energy",frame=total)
 
 
 def place_texts(cfg, mats, cam_obj, hide=False):
@@ -687,7 +781,9 @@ def place_texts(cfg, mats, cam_obj, hide=False):
     make_caption(cfg["caption"], center, cam_pos, mats, size=cfg["caption_size"])
     if hide:
         for obj in bpy.data.objects:
-            if obj.type == 'FONT' or obj.name.startswith(("LabelBG", "Caption", "Anchor", "Leader")):
+            if obj.type == 'FONT' and obj.name.startswith("Caption_"):
+                obj.hide_render = True
+            if obj.name.startswith(("CaptionBG", "CaptionKey")):
                 obj.hide_render = True
 
 
@@ -725,4 +821,5 @@ def main():
         args.beat, bpy.context.scene.render.engine, args.out))
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -282,3 +282,29 @@ User said “ok continue”, then asked for a test video using this repository. 
 Execution proof on the no-GPU box: headless Eevee at 360x640, 16 samples — all three stills rendered and inspected frame-by-frame; a caption keyword defect in the 3D text objects was fixed over several rounds (final round: “garam / ghumati / HEAT” rendered on yellow boxes, panel fitting the frame). An animate smoke test rendered 30 mechanism frames with whole-frame difference, evidence of real per-frame motion rather than a Ken Burns slideshow.
 
 Honest scores against the Professor Of How Bulletproof Jacket Short: hook 5, materials/light 3, camera 4, labels 6, captions 5, pacing 3, colour 5 — **average 4.4/10, GATE FAIL** (materials/light < 7, so no full render may start from these stills). Known defects: glass turntable almost black in Eevee; mechanism molecule cropped at the right edge with the DIPOLE label partly covered; payoff steam looks like a grey X. This is a CPU/Eevee script-execution proof — **not photoreal, not sem-to-sem**. The pending check is unchanged: render the 3 stills with the Cycles GPU preset on an RTX 3060 12GB+ machine and score them frame-by-frame; a photoreal/sem-to-sem claim needs materials/light ≥ 7 plus user confirmation.
+
+
+## CPU Eevee iteration v1.7.0 (2026-12-22)
+
+Scope: the complete CPU Eevee test from `scripts/blender_microwave_scene.py` + `scripts/render_microwave_arc.py`, compared with the saved v1.6.0 5.334-second mechanism slice and the three existing Eevee stills. Inspected the v1.6 clip at 0.4, 2.7 and 5.0s; inspected v1.7 at 0.5, 6, 12, 18 and 23s plus its three beat keyframes. This is a limited review of our own test outputs against the previously audited Bulletproof Jacket reference, not a new full rewatch of that reference.
+
+The v1.6 defects included a cropped foreground molecule/dipole, leader-line interference, thick wave zigzags, a near-black turntable, flat cavity/mug shading, grey-X steam, clipped caption treatment, and a 5.33-second mechanism-only cut. v1.7 changes the framing/leader endpoints, uses rising translucent puffs instead of crossed steam ribbons, adds a reflective-looking rim and brushed cavity warmth, simplifies wave curves, and typesets captions in ASS after rendering. In the five sampled v1.7 frames, bottom captions are readable and the mechanism molecule is no longer cut off; however, the magnetron/exterior hardware is still clipped at the right edge in wide shots, and label leaders/yellow wave graphics still clutter or cross the mug area. The turntable is brighter but still stylized. Steam puffs are less X-shaped but look artificial, and the low-detail scene, limited camera variation and weak material response remain obvious.
+
+The final MP4 is 24.000s, 360×640, 6 fps, 144 frames, H.264/AAC, with Hinglish VO. Audio measurement: -16.1 LUFS integrated, -1.4 dBTP. Mean absolute grayscale difference between sampled frames was 14.70/255 (0.5→6s), 15.90/255 (12→18s), and 15.47/255 (18→23s), consistent with visible frame changes; it is still choppy at 6 fps. The complete arc fixes the too-short mechanism-only duration, but not the overall professional-quality objection.
+
+### Manual v1.7 score sheet
+
+| Parameter | Score /10 | Evidence in inspected output |
+|---|---:|---|
+| Hook | 5 | Complete opening beat and clear microwave subject, but modest visual impact. |
+| Materials / lighting | 3 | Metal/glass/ceramic are somewhat differentiated; shading/reflections and geometry still look synthetic and low-detail. |
+| Camera | 4 | Some dolly and beat framing change, but close/wide contrast and camera travel are limited. |
+| Labels | 4 | Captions and labels are readable in samples, but leaders/waves compete with the mug and mechanism. |
+| Captions | 6 | Post-render Hinglish captions are legible and remain within frame in inspected samples. |
+| Pacing | 4 | Complete 24s arc, but 6 fps motion is visibly choppy and some beats feel slow. |
+| Colour | 5 | Consistent dark/warm palette; not yet as controlled or polished as the reference. |
+| **Mean** | **4.4** | **31 / 7 = 4.43, rounded to one decimal. GATE FAIL.** |
+
+Historical v1.6 video average was 4.1/10 with materials/light 3; its category subscores were not preserved. The three-still v1.6 mean was 4.4/10 with materials/light 3. The v1.7 score is a manual limited-frame reassessment, so the +0.3 video-average difference is not a reliable paired comparison or evidence that the user's quality concern is resolved. The separate v1.7 score sheet is saved beside the render as `v1.7.0-score-sheet.md`.
+
+GPU Cycles 3-still rendering on an RTX 3060 12GB+ machine, materials/light ≥7, and the user's frame-by-frame confirmation remain pending. No long Cycles CPU render was attempted. The Eevee clip is not professional, photoreal or sem-to-sem.
